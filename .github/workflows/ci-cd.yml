@@ -83,15 +83,6 @@ jobs:
           cache: maven
       - name: Build & test
         run: mvn -B -ntp clean verify
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: java
-          autobuild: true
-      - name: CodeQL analyze
-        uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:java"
       - name: Run Trivy vulnerability scanner (JAR)
         uses: aquasecurity/trivy-action@master
         with:

@@ -87,6 +87,7 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: java
+          autobuild: true
       - name: CodeQL analyze
         uses: github/codeql-action/analyze@v3
         with:

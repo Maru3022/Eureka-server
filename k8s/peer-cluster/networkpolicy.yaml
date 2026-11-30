@@ -2,6 +2,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: eureka-registry
+  namespace: eureka
 spec:
   podSelector:
     matchLabels:
@@ -9,9 +10,29 @@ spec:
       app.kubernetes.io/component: registry
   policyTypes:
     - Ingress
+    - Egress
   ingress:
+    # Allow from same namespace (clients and peer replication)
     - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8761
+  egress:
+    # Allow DNS resolution
+    - to:
         - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Allow peer-to-peer replication
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: eureka-server
+              app.kubernetes.io/component: registry
       ports:
         - protocol: TCP
           port: 8761

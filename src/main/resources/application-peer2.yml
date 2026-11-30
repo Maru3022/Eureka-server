@@ -1,10 +1,11 @@
-# Profile for Eureka Server in cluster mode (second instance)
+# Profile for Eureka Server in cluster mode (second peer)
 spring:
   application:
     name: eureka-server
 
 server:
   port: ${SERVER_PORT:8762}
+  shutdown: graceful
 
 eureka:
   instance:
@@ -15,3 +16,6 @@ eureka:
     fetch-registry: ${EUREKA_FETCH_REGISTRY:true}
     service-url:
       defaultZone: ${EUREKA_DEFAULT_ZONE:http://peer1:8761/eureka/}
+  server:
+    enable-self-preservation: ${EUREKA_SELF_PRESERVATION:false}
+    eviction-interval-timer-in-ms: ${EUREKA_EVICTION_INTERVAL:5000}

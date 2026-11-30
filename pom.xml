@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.2</version>
+        <version>3.5.14</version>
     </parent>
 
     <groupId>com.example</groupId>
@@ -16,8 +16,17 @@
 
     <properties>
         <java.version>21</java.version>
-        <spring-cloud.version>2024.0.0</spring-cloud.version>
+        <spring-cloud.version>2025.0.3</spring-cloud.version>
+        <docker.image.name>ghcr.io/${github.repository_owner}/eureka-server</docker.image.name>
+        <docker.image.tag>${git.commit.id.abbrev}</docker.image.tag>
     </properties>
+
+    <scm>
+        <connection>scm:git:git://github.com/${github.repository}.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/${github.repository}.git</developerConnection>
+        <url>https://github.com/${github.repository}</url>
+        <tag>HEAD</tag>
+    </scm>
 
     <dependencies>
         <dependency>
@@ -63,6 +72,32 @@
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>io.github.git-commit-id</groupId>
+                <artifactId>git-commit-id-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>revision</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <validationProperties>
+                        <validationProperty>
+                            <name>valid git checkout</name>
+                            <check>${git.exists}</check>
+                        </validationProperty>
+                    </validationProperties>
+                    <failOnNoGitDirectory>false</failOnNoGitDirectory>
+                    <generateGitPropertiesFile>true</generateGitPropertiesFile>
+                    <includeOnlyProperties>
+                        <includeOnlyProperty>^git\.branch$</includeOnlyProperty>
+                        <includeOnlyProperty>^git\.commit\.id\.abbrev$</includeOnlyProperty>
+                        <includeOnlyProperty>^git\.commit\.time$</includeOnlyProperty>
+                    </includeOnlyProperties>
+                </configuration>
             </plugin>
         </plugins>
     </build>

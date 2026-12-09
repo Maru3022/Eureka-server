@@ -25,7 +25,7 @@ COPY --from=builder /build/extracted/ ./
 
 RUN chown -R spring:spring /app
 
-USER spring
+USER 10001:10001
 
 ENV JAVA_OPTS=""
 ENV JAVA_TOOL_OPTIONS=""

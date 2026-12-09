@@ -9,6 +9,7 @@ RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
 # --- Runtime stage ---
 FROM eclipse-temurin:21-jre-alpine
+RUN apk upgrade --no-cache
 
 LABEL org.opencontainers.image.title="eureka-server" \
       org.opencontainers.image.description="Kubernetes-ready Eureka service discovery server" \

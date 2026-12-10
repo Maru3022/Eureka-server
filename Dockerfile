@@ -5,8 +5,6 @@ WORKDIR /build
 
 COPY target/*-exec.jar app.jar
 
-RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
-
 # --- Runtime stage ---
 FROM eclipse-temurin:21-jre-alpine
 RUN apk upgrade --no-cache
@@ -21,7 +19,7 @@ WORKDIR /app
 
 RUN addgroup -S -g 10001 spring && adduser -S -D -H -u 10001 -G spring spring
 
-COPY --from=builder /build/extracted/ ./
+COPY --from=builder --chown=spring:spring /build/app.jar ./app.jar
 
 RUN chown -R spring:spring /app
 

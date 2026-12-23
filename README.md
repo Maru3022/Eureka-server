@@ -1,104 +1,94 @@
-# Eureka Server
+<div align="center">
 
-Service discovery registry fitness-платформы на базе Netflix Eureka. Все остальные сервисы платформы регистрируются здесь и через него находят друг друга — без него Spring Cloud-клиенты не смогут резолвить адреса соседних сервисов по имени. Поддерживает как одиночный режим, так и отказоустойчивый peer-to-peer кластер из двух нод.
+# 🔎 Eureka Server
 
-![Java](https://img.shields.io/badge/Java-21-orange?logo=openjdk)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.2-brightgreen?logo=springboot)
-![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2024.0.0%20Netflix%20Eureka-6DB33F?logo=spring)
-![Docker](https://img.shields.io/badge/Docker-alpine-2496ED?logo=docker)
+**Service discovery и реестр доступности микросервисов FitFlow.**
+
+[FitFlow overview](https://github.com/Maru3022/project-hub) · [GitHub Actions](https://github.com/Maru3022/Eureka-server/actions)
+
+![Java 21](https://img.shields.io/badge/Java-21-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.2-6DB33F?logo=springboot)
+![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-Eureka-6DB33F?logo=spring)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Kustomize-326CE5?logo=kubernetes)
 
-## Что делает сервис
+</div>
 
-- Поднимает Netflix Eureka Server (`@EnableEurekaServer`) — реестр сервисов, к которому регистрируются все остальные компоненты платформы (Spring Cloud Eureka Client).
-- Поддерживает два режима развёртывания через Kustomize-оверлеи: `single-node` (одна реплика, минимальная конфигурация для dev/staging) и `peer-cluster` (две реплики-пира, реплицирующие реестр друг другу, для продакшена).
-- В peer-режиме каждая нода регистрируется как клиент другой (`register-with-eureka=true`, `fetch-registry=true`, `defaultZone` указывает на пира), что даёт отказоустойчивость: если одна нода падает, реестр остаётся доступен через вторую.
-- Не содержит доменной бизнес-логики, контроллеров или БД — сервис намеренно простой, основная инженерная работа здесь сосредоточена в эксплуатационном контуре: Kubernetes-манифесты, health-пробы, CI с валидацией манифестов.
-- Отдаёт собственный веб-дашборд Eureka (кастомизированные Freemarker-шаблоны `templates/eureka/`) для визуального просмотра реестра сервисов.
-- Экспонирует liveness/readiness пробы и `/actuator/info` с метаданными о платформе.
+---
 
-## Архитектура
+## 🧭 Зачем нужен Eureka
 
-```text
-                     +------------------------------+
-                     |   single-node (dev/staging)   |
-                     |   eureka-server : 8761         |
-                     +------------------------------+
+Eureka Server — реестр сервисов FitFlow. Микросервисы регистрируют свои экземпляры и получают адреса соседей по логическому имени. Благодаря этому API Gateway и другие Eureka-клиенты не привязаны к жёстко заданным адресам и могут работать с несколькими экземплярами сервиса.
 
-                     +-------------------- peer-cluster (prod) --------------------+
-                     |                                                              |
-                     |   +------------------+   defaultZone    +------------------+ |
-                     |   |  eureka-peer1     |<---------------->|  eureka-peer2     | |
-                     |   |  :8761            |  репликация      |  :8761 (внутр.)   | |
-                     |   |  profile: peer1   |  реестра          |  profile: peer2   | |
-                     |   +--------+----------+                  +---------+--------+ |
-                     |            |                                        |          |
-                     |            +-------------- eureka-registry ---------+          |
-                     |                  (Service, агрегирует оба пира)                 |
-                     +---------------------------------------------------------------+
-                                              ^
-                                              |  register-with-eureka / fetch-registry
-                  +----------------+----------------+----------------+----------------+
-                  |                |                |                |
-         Training_Notification  Saga-Orchestrator  Training-Nutrition  Trains-Service
-              (8086)                 (8090)              (8083)            (8035)
+## 🗺 Режимы работы
+
+```mermaid
+flowchart TB
+    subgraph Development["Development / single-node"]
+        E1[Eureka Server :8761]
+        C1[Service clients] --> E1
+    end
+    subgraph HA["Peer cluster"]
+        P1[Eureka peer 1 :8761] <-->|registry replication| P2[Eureka peer 2 :8761]
+        Clients[Service clients] --> P1
+        Clients --> P2
+    end
 ```
 
-## Архитектурные решения
+| Режим | Для чего | Топология |
+|---|---|---|
+| single-node | Локальная разработка и минимальное окружение | Одна реплика |
+| peer-cluster | Проверка отказоустойчивой топологии | Две peer-ноды с репликацией реестра |
 
-### 1. Раздельные Kustomize-оверлеи single-node / peer-cluster вместо одного "универсального" манифеста
+## 🧩 Архитектурные решения
 
-Вместо набора условных флагов в одном деплойменте репозиторий хранит два полностью независимых набора манифестов (`k8s/single-node/`, `k8s/peer-cluster/`), каждый со своим `Namespace`, `NetworkPolicy`, `PodDisruptionBudget` и стратегией Service. В CI выбор оверлея для деплоя делается через переменную окружения `K8S_OVERLAY` (по умолчанию `single-node`), а оба варианта рендерятся и валидируются на каждый push независимо от того, какой из них реально задеплоится — это снижает риск, что peer-cluster-конфигурация "незаметно сломается", пока в проде используется single-node.
+- **Peer-to-peer discovery:** обе ноды в peer-кластере знают друг о друге и обмениваются реестром.
+- **Kustomize overlays:** отдельные варианты конфигурации для single-node и peer-cluster.
+- **Health probes:** readiness/liveness позволяют Kubernetes проверять состояние приложения.
+- **Минимальная ответственность:** Eureka не хранит бизнес-данные FitFlow и не исполняет бизнес-логику.
 
-### 2. Peer-to-peer регистрация вместо master-replica
+## 🧰 Технологический стек
 
-Конфигурация двух пиров (`application-peer1.yml` / `application-peer2.yml`) делает каждую ноду одновременно и Eureka-сервером, и Eureka-клиентом другой ноды: `eureka.client.service-url.defaultZone` peer1 указывает на peer2 и наоборот, `register-with-eureka` и `fetch-registry` включены на обеих сторонах. В Kubernetes-манифестах (`deployment-peer1.yaml`/`deployment-peer2.yaml`) `EUREKA_INSTANCE_HOSTNAME` и `EUREKA_DEFAULT_ZONE` строятся на основе DNS внутри кластера (`eureka-peerN.eureka.svc.cluster.local`), а отдельный сервис `eureka-registry` агрегирует обе ноды под одним стабильным DNS-именем для клиентов платформы — это классическая для Eureka схема симметричной репликации без выделенного "мастера", единая точка отказа исключена на уровне самого реестра.
+Java 21 · Spring Boot 3.4.2 · Spring Cloud Netflix Eureka · Spring Boot Actuator · Docker · Kubernetes · Kustomize · GitHub Actions.
 
-### 3. Self-preservation выключен в dev-профиле, включён по умолчанию в peer-конфиге
+## ⚡ Локальный запуск
 
-В базовом `application.yml` (single-node/локальный запуск) `eureka.server.enable-self-preservation=false` и `eviction-interval-timer-in-ms=5000` — это намеренное решение для быстрой обратной связи в деве: упавший инстанс выселяется из реестра почти мгновенно, без задержек self-preservation mode. В peer-конфигурации деплойментов `EUREKA_SELF_PRESERVATION=true` — для прод-кластера это более безопасное поведение, защищающее от массового ложного выселения здоровых инстансов при кратковременных сетевых проблемах между нодами.
+### Требования
 
-## Технологический стек
+JDK 21+ и Maven Wrapper. Для запуска peer-кластера локально потребуются два процесса приложения с разными профилями и портами.
 
-| Категория | Технологии |
-|---|---|
-| Язык / платформа | Java 21, Spring Boot 3.4.2, Spring Cloud 2024.0.0 |
-| Service discovery | Netflix Eureka Server (`spring-cloud-starter-netflix-eureka-server`) |
-| Observability | Spring Boot Actuator, liveness/readiness probes |
-| CI/CD | GitHub Actions: сборка и тесты, валидация Kustomize-манифестов кастомным Python-скриптом (`scripts/validate_k8s.py`) с проверкой ожидаемого количества ресурсов по типам, Docker build & push в GHCR, рендеринг манифестов как артефактов, условный деплой по наличию `KUBE_CONFIG_DATA` с выбором оверлея через `K8S_OVERLAY` |
-| Контейнеризация | Docker (`eclipse-temurin:21-jre-alpine`, non-root пользователь `spring`) |
-| Деплой | Kubernetes + Kustomize: `single-node` (Namespace, ConfigMap, Deployment, Service, Ingress, PDB, NetworkPolicy) и `peer-cluster` (Namespace, 2× Deployment, 3× Service, Ingress, PDB, NetworkPolicy) |
-
-## Локальный запуск
-
-### Зависимости
-
-JDK 21+, Maven Wrapper.
-
-### Сборка и тесты
+### Проверка сборки и тестов
 
 ```bash
 ./mvnw clean verify
 ```
 
-### Запуск (одна нода)
+### Одна нода
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Дашборд реестра — `http://localhost:8761`.
+Dashboard доступен на http://localhost:8761.
 
-### Запуск peer-кластера локально
+### Peer cluster
+
+Запустите два процесса в отдельных терминалах:
 
 ```bash
-SPRING_PROFILES_ACTIVE=peer1 ./mvnw spring-boot:run   # порт 8761
-SPRING_PROFILES_ACTIVE=peer2 ./mvnw spring-boot:run   # порт 8762
+SPRING_PROFILES_ACTIVE=peer1 ./mvnw spring-boot:run
 ```
 
-### Переменные окружения
-
 ```bash
+SPRING_PROFILES_ACTIVE=peer2 ./mvnw spring-boot:run
+```
+
+В текущей локальной схеме peer1 использует порт 8761, peer2 — 8762. Убедитесь, что defaultZone каждого узла указывает на второй узел.
+
+<details>
+<summary><strong>Пример основных параметров peer-конфигурации</strong></summary>
+
+```dotenv
 SERVER_PORT=8761
 EUREKA_INSTANCE_HOSTNAME=peer1
 EUREKA_PREFER_IP_ADDRESS=false
@@ -107,9 +97,34 @@ EUREKA_FETCH_REGISTRY=true
 EUREKA_DEFAULT_ZONE=http://peer2:8762/eureka/
 ```
 
-## Связанные репозитории
+Имена хостов и defaultZone должны соответствовать вашей сети/Compose/Kubernetes окружению.
 
-- [Saga-Orchestrator](https://github.com/Maru3022/Saga-Orchestrator) — регистрируется в этом реестре как Eureka-клиент
-- [Training-Nutrition](https://github.com/Maru3022/Training-Nutrition) — регистрируется в этом реестре как Eureka-клиент
-- [Training_Notification](https://github.com/Maru3022/Training_Notification) — сосед по платформе
-- [Trains-Service](https://github.com/Maru3022/Trains-Service) — сосед по платформе
+</details>
+
+## ☸️ Kubernetes
+
+В k8s/Kustomize-конфигурации подготовлены варианты single-node и peer-cluster. Перед применением проверьте:
+- выбранный overlay и namespace;
+- peer hostnames и URLs;
+- Services и ingress;
+- readiness/liveness probes;
+- NetworkPolicy и доступ сервисов к registry.
+
+## 🔭 Проверка состояния
+
+| Проверка | URL |
+|---|---|
+| Eureka Dashboard | http://localhost:8761 |
+| Health | /actuator/health |
+| Liveness | /actuator/health/liveness |
+| Readiness | /actuator/health/readiness |
+
+## 🔗 Экосистема FitFlow
+
+Eureka используется как service discovery для [API Gateway](https://github.com/Maru3022/API_Gateway), [Saga Orchestrator](https://github.com/Maru3022/Saga-Orchestrator), [Training Service](https://github.com/Maru3022/Training-Servive), [Trains Service](https://github.com/Maru3022/Trains-Service), [Nutrition](https://github.com/Maru3022/Training-Nutrition), [Notification](https://github.com/Maru3022/Training_Notification) и [Recommendation Service](https://github.com/Maru3022/Recommendation-Service).
+
+Полная архитектура — в [project-hub](https://github.com/Maru3022/project-hub), локальный интеграционный запуск — в [fitflow-local](https://github.com/Maru3022/fitflow-local).
+
+---
+
+<p align="center"><sub>Eureka Server · register → discover → balance across instances</sub></p>

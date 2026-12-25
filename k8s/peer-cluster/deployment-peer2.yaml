@@ -20,13 +20,21 @@ spec:
         app.kubernetes.io/component: registry
         app.kubernetes.io/instance: peer2
     spec:
+      terminationGracePeriodSeconds: 60
       securityContext:
         runAsNonRoot: true
-        fsGroup: 1000
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: eureka-peer2
           image: ghcr.io/example/eureka-server:latest
           imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           ports:
             - containerPort: 8761
               name: http
@@ -45,6 +53,12 @@ spec:
               value: "true"
             - name: EUREKA_SELF_PRESERVATION
               value: "true"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djava.io.tmpdir=/tmp -Dserver.tomcat.basedir=/tmp/tomcat"
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 45s
           resources:
             requests:
               cpu: 100m
@@ -68,6 +82,11 @@ spec:
             timeoutSeconds: 3
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

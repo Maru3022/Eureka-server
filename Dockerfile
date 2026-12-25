@@ -5,10 +5,9 @@ WORKDIR /build
 
 COPY target/*-exec.jar app.jar
 
-RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
-
 # --- Runtime stage ---
 FROM eclipse-temurin:21-jre-alpine
+RUN apk upgrade --no-cache
 
 LABEL org.opencontainers.image.title="eureka-server" \
       org.opencontainers.image.description="Kubernetes-ready Eureka service discovery server" \
@@ -20,11 +19,11 @@ WORKDIR /app
 
 RUN addgroup -S -g 10001 spring && adduser -S -D -H -u 10001 -G spring spring
 
-COPY --from=builder /build/extracted/ ./
+COPY --from=builder --chown=spring:spring /build/app.jar ./app.jar
 
 RUN chown -R spring:spring /app
 
-USER spring
+USER 10001:10001
 
 ENV JAVA_OPTS=""
 ENV JAVA_TOOL_OPTIONS=""

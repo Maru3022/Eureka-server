@@ -12,9 +12,96 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # Allow from same namespace (peer-to-peer and service clients)
+    # Same-namespace peer and administrative clients.
     - from:
         - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: fitness-platform
+          podSelector:
+            matchLabels:
+              app: api-gateway
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: training
+          podSelector:
+            matchLabels:
+              app: training-service
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: trains-service
+          podSelector:
+            matchLabels:
+              app: trains-service
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchLabels:
+              app: nutrition-service
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: training-notification
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: training-notification
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: saga-orchestrator
+          podSelector:
+            matchLabels:
+              app: saga-orchestrator
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: recommendation-production
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: recommendation-service
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: recommendation-staging
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: recommendation-service
+      ports:
+        - protocol: TCP
+          port: 8761
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
       ports:
         - protocol: TCP
           port: 8761

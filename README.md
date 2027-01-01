@@ -49,7 +49,7 @@ flowchart TB
 
 ## 🧰 Технологический стек
 
-Java 21 · Spring Boot 3.4.2 · Spring Cloud Netflix Eureka · Spring Boot Actuator · Docker · Kubernetes · Kustomize · GitHub Actions.
+Java 21 · Spring Boot 3.5.14 · Spring Cloud Netflix Eureka · Spring Boot Actuator · Docker · Kubernetes · Kustomize · GitHub Actions.
 
 ## ⚡ Локальный запуск
 
@@ -128,3 +128,14 @@ Eureka используется как service discovery для [API Gateway](ht
 ---
 
 <p align="center"><sub>Eureka Server · register → discover → balance across instances</sub></p>
+
+
+## Текущая конфигурация сборки
+
+| Параметр | Версия в текущем `main` |
+|---|---|
+| Java | 21 |
+| Spring Boot | 3.5.14 |
+| Spring Cloud | 2025.0.3 |
+
+Источник истины для этих значений — `pom.xml` текущей ветки. Интеграционный runtime FitFlow может закреплять отдельный проверенный commit сервиса в `fitflow-local/runtime-manifest.json`; такой pin не меняет версию default branch этого репозитория.
